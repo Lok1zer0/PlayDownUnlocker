@@ -1,0 +1,87 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>PlayDownUnlocker by Lok1zer0</title>
+<style>
+@font-face{font-family:Orbitron;src:url(Orbitron-Variable.ttf);font-weight:400 900}
+@font-face{font-family:Raj;src:url(Rajdhani-Medium.ttf);font-weight:500}
+@font-face{font-family:Raj;src:url(Rajdhani-SemiBold.ttf);font-weight:600}
+@font-face{font-family:Raj;src:url(Rajdhani-Bold.ttf);font-weight:700}
+:root{color-scheme:dark;--orange:#ff8c00;--soft:#ffa733;--line:#292937;--grey:#aaaaba;--card:#0e0f1b;--green:#19c4a4}
+*{box-sizing:border-box}body{color:#f8f8fa;margin:0;background-color:#080912;background-image:linear-gradient(#ffffff06 1px,transparent 1px),linear-gradient(90deg,#ffffff06 1px,transparent 1px);background-size:44px 44px;font:600 16px Raj,'Segoe UI',sans-serif}
+main{max-width:1390px;padding:0 3.4% 20px;margin:auto}
+.flex,header,.actions,.line,.right,.title,.brand,.metrics,.queuehead,.task{display:flex;align-items:center;gap:10px}
+header{height:91px;justify-content:space-between;gap:12px}
+.brand{white-space:nowrap;gap:12px}.brand strong{font:850 clamp(16px,2vw,26px) Orbitron;letter-spacing:-.5px}.brand i{color:var(--orange);font-style:normal}
+.signature{display:flex;align-items:center;gap:5px;color:#bfbfcf;font-size:14px;font-style:italic;padding-left:14px;border-left:1px solid #343542}
+.logo{display:block;width:90px;height:90px;margin:-18px -4px;background:url(lok1zer0.png) center/contain no-repeat;clip-path:polygon(6.5% 63%,11% 52%,12% 41%,16% 32%,22% 24%,30% 18%,40% 13%,51% 11%,61% 13%,70% 17%,78% 23%,83% 19%,87% 20%,91% 25%,93% 33%,91% 40%,89% 47%,87% 60%,80% 73%,70% 81%,60% 86%,50% 88%,40% 86%,30% 82%,21% 75%,15% 67%,12% 69%,9% 67%)}
+.emblem{width:64px;height:64px;margin:-9px -7px -9px -10px;flex:none;mix-blend-mode:lighten}.bar{height:8px;background:repeating-linear-gradient(90deg,#72461f 0px 9px,transparent 9px 15px);opacity:.77;border-block:1px solid #462b16;background-clip:content-box;padding:1px 0;margin-bottom:22px}
+button,select,input,textarea{font:inherit;color:inherit;outline:none;border-radius:4px;border:1px solid #343443;background:#181926;padding:9px 13px}
+button,select{cursor:pointer;transition:background .15s,border-color .15s;white-space:nowrap}button{font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px}
+button:hover,select:hover{border-color:#ff8c0099;background:#222232}button:focus-visible,select:focus-visible,input:focus,textarea:focus{border-color:var(--orange)}
+button:disabled{opacity:.43;cursor:default}button.primary{background:var(--orange);color:#160e04;border-color:var(--orange)}button.primary:hover{background:#ffab36}button.flat{background:transparent;border-color:transparent;color:#bebfce;padding:7px}button.flat:hover:enabled{color:white;background:#242431}button.accent{color:var(--soft);border-color:#744319;background:#261b14}
+svg{height:18px;width:18px;flex-shrink:0;vertical-align:middle}
+.sites{position:relative}#sitesBtn{color:#ffad46;font-size:15px;border:1px solid #72441a;background:#1c1512;gap:9px;padding:10px 14px}
+#menu{position:absolute;z-index:4;right:0;top:47px;width:100%;padding:6px;background:#141521;border:1px solid #644021;border-radius:5px;box-shadow:0 14px 28px #0008}
+#menu button{width:100%;border:none;background:transparent;justify-content:space-between;font-size:16px}#menu button:hover{background:#322316;color:var(--soft)}
+.columns{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(280px,1fr);gap:18px}
+section{background:var(--card);border:1px solid #ff8c0033;border-radius:4px;min-width:0}
+.title{padding:17px 20px;border-bottom:1px solid var(--line);font:750 15px Orbitron;letter-spacing:.3px}
+.title svg,.metricIcon{color:var(--orange)}.body{padding:16px 20px 18px}
+small,.dim{color:var(--grey);font:600 14px Raj}label{display:block;font-size:15px;color:#d4d4e1;margin-bottom:5px}
+.line{justify-content:space-between}.line small{font-size:13px}.box{position:relative}
+textarea,input{background:#090a13;width:100%;font:500 14px 'Segoe UI';color:#efeff7}textarea{height:71px;resize:vertical;min-height:60px;display:block;padding-right:94px}
+textarea::placeholder{color:#797a90}.box button{position:absolute;top:9px;right:12px;font-size:14px;min-height:32px;padding:5px 9px}
+.settings{display:grid;grid-template-columns:minmax(0,1fr) 108px;gap:14px;margin-top:13px}#folder{font-size:13px;text-overflow:ellipsis;height:39px;padding-right:41px}.box #choose{right:4px;top:3px;color:var(--orange)}
+#auto{display:flex;justify-content:center;align-items:center;color:#ffac46;font-weight:700;height:39px;border:1px solid #624326;background:#21170e;border-radius:4px;font-size:16px}
+.actions{margin-top:16px}.actions .primary{flex:1}.actions button{font-size:16px;min-height:42px}
+.badge{margin-left:auto;font:700 13px Raj;letter-spacing:1px;color:var(--green);display:inline-flex;align-items:center;gap:6px}.badge:before{content:'';background:currentColor;width:7px;height:7px;border-radius:50%}
+.metrics{justify-content:space-between;margin-bottom:16px}#speed{font:750 32px Orbitron;color:var(--orange)}.unit{font:700 16px Raj;color:#b6b6c8;margin-left:6px}
+#current{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:9px;font-size:17px}.track{height:6px;background:#292a39;border-radius:2px;overflow:hidden}.track div{height:100%;width:0;background:var(--orange);transition:width .2s}
+#info{margin:10px 0;font-size:14px;color:#bcbccc}#eta{margin:-2px 0 10px;font-size:15px;font-weight:700;color:var(--soft)}#eta[hidden]{display:none}#detail{font-size:15px;color:#d7d7e5;line-height:1.2;min-height:40px;overflow-wrap:anywhere}.tools{margin-top:10px;gap:5px;justify-content:space-between;border-top:1px solid var(--line);padding-top:8px}.tools button{font-size:14px;min-height:34px;padding:4px}
+.queue{margin-top:18px}.queuehead{justify-content:space-between;padding:11px 19px;border-bottom:1px solid var(--line)}.queuehead .title{border:0;padding:0}
+#num{font:700 14px Raj;padding:1px 8px;border:1px solid #563618;color:var(--soft);border-radius:3px;background:#271b12}.right button{font-size:15px;min-height:35px;padding:5px 11px}
+#empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:157px;color:#e2e2ef}#empty svg{width:33px;height:33px;color:var(--orange);margin-bottom:4px}#empty b{font-size:18px}
+.task{min-height:69px;padding:10px 19px;border-bottom:1px solid var(--line);gap:15px}.task:last-child{border:none}.task.active{box-shadow:inset 3px 0 var(--orange);background:#15141c}.taskcode{font:600 13px Orbitron;color:#9293ab}
+.name{flex:1;min-width:0}.name b,.name small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.name b{font-size:17px}
+.state{font-size:14px;color:#c3c4d3}.active .state{color:var(--orange)}.done .state{color:var(--green)}.error .state{color:#ff887a}.task button{min-height:32px;padding:5px 8px;font-size:14px}.task .right{gap:4px}
+.labelled{display:flex;align-items:center;gap:6px;margin-bottom:5px}.labelled label{margin:0}
+#info-open{width:28px;height:28px;min-height:28px;padding:0;border-radius:50%;border-color:transparent;background:transparent;color:var(--soft)}#info-open:hover{background:#322316;border-color:#744319}
+#guide{width:min(780px,calc(100vw - 32px));max-height:calc(100vh - 32px);padding:0;color:inherit;background:var(--card);border:1px solid #644021;border-radius:6px;box-shadow:0 18px 48px #000a;overflow:hidden}
+#guide[open]{display:flex;flex-direction:column}#guide::backdrop{background:#05060ccc}
+.guide-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px 12px 22px;border-bottom:1px solid var(--line)}.guide-head h2{margin:0;font:750 16px Orbitron;letter-spacing:.3px}
+.guide-body{padding:16px 22px 20px;overflow-y:auto;overscroll-behavior:contain;line-height:1.35}.guide-body p{margin:0 0 8px;color:#d4d4e1;max-width:68ch}.guide-body p b{color:var(--soft)}
+#guide-list{list-style:none;margin:14px 0;padding:0;border-top:1px solid var(--line)}#guide-list li{display:grid;grid-template-columns:150px minmax(0,1fr);gap:4px 18px;padding:11px 0;border-bottom:1px solid var(--line)}
+#guide-list b{font-size:17px}#guide-list small{display:block;font-size:14px;color:var(--soft)}#guide-list span{color:#c8c9d8}.guide-body .guide-foot{margin:0;color:var(--grey)}
+@media(max-width:560px){#guide-list li{grid-template-columns:1fr}}
+#update{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:-6px 0 16px;padding:9px 16px;border:1px solid #744319;background:#1c1512;border-radius:4px;color:#ffd9a8}#update[hidden]{display:none}#update button{min-height:32px;padding:4px 12px;font-size:15px}
+footer{display:flex;align-items:center;justify-content:space-between;color:#9697ae;font-size:14px;margin-top:12px}
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#211a13;border:1px solid #885017;padding:12px 22px;border-radius:4px;z-index:6;max-width:90%}
+@media(max-width:990px){main{padding-inline:2%}.brand{gap:7px}.signature{padding-left:8px}.logo{width:74px;height:74px;margin:-13px -4px}.columns{gap:11px}.body{padding:14px}.actions button{padding:7px 9px;font-size:15px}.actions{gap:6px}.title{font-size:14px;padding-inline:14px}#sitesBtn{font-size:14px;padding-inline:10px}.tools button{font-size:13px}.tools svg{display:none}}
+</style>
+<body><main>
+<header><div class="brand"><img class="emblem" alt="" src="play.png"><strong><i>Play</i>DownUnlocker</strong><span class="signature">by <span class="logo" role="img" aria-label="Lok1zer0" title="Lok1zer0"></span></span></div>
+<div class="sites"><button id="sitesBtn" aria-expanded="false" data-i="globe">Abrir principais sites de download <span>⌄</span></button><div id="menu" hidden></div></div></header>
+<div class="bar"></div>
+<div id="update" role="status" hidden></div>
+<div class="columns">
+<section><div class="title" data-i="link">Novo download</div>
+<div class="body"><div class="line"><span class="labelled"><label for="links">Links dos arquivos</label><button id="info-open" type="button" title="Sites compatíveis e como usar" aria-label="Sites compatíveis e como usar" aria-haspopup="dialog" data-i="info"></button></span><small>Um por linha</small></div>
+<div class="box"><textarea id="links" placeholder="Cole um ou mais links aqui" spellcheck="false"></textarea><button id="paste" data-i="paste">Colar</button></div>
+<div class="settings"><div><label for="folder">Salvar em</label><div class="box"><input readonly id="folder"><button id="choose" class="flat" title="Escolher pasta" data-i="folder"></button></div></div><div><label for="auto">Conexões</label><output id="auto" title="Ajuste automático por site, de 1 a 64 conexões">Automático</output></div></div>
+<div class="actions"><button id="go" class="primary" data-i="download">Baixar agora</button><button id="add" data-i="plus">Adicionar à fila</button><button id="browse" title="Abrir a página do link no navegador" data-i="external"></button></div></div></section>
+<section><div class="title" data-i="pulse">Transferência<span class="badge" id="badge">PRONTO</span></div><div class="body">
+<div class="metrics"><div><span id="speed">0,00</span><span class="unit">MB/s</span></div><span id="pct">0%</span></div>
+<div id="current">Nenhum download ativo</div><div class="track"><div id="progress"></div></div><div class="line" id="info"><span id="amount">0 B de 0 B</span><span id="active">0 conexões</span></div>
+<div class="line" id="eta" hidden><span id="left"></span><span id="when"></span></div>
+<div id="detail">Adicione links para começar.</div><div class="flex tools"><button id="compare" title="Teste de até 32 MiB" class="flat" data-i="pulse">Comparar 1 × 8</button><button id="show" class="flat" data-i="folder">Abrir pasta</button></div></div></section>
+</div>
+<section class="queue"><div class="queuehead"><div class="title" data-i="list">Fila de downloads <span id="num">0</span></div><div class="right"><button class="flat" id="hide">Ocultar concluídos</button><button class="flat" id="clear">Limpar concluídos</button><button id="run" class="accent">Iniciar fila</button></div></div>
+<div id="rows"></div><div id="empty" data-i="tray"><b id="emptyTitle">Sua fila está vazia</b><small id="emptyText">Adicione links para baixar um arquivo por vez.</small></div></section>
+<footer><span id="summary">0 arquivos</span><span>PLAYDOWNUNLOCKER　 /　 <span id="version"></span></span></footer>
+<div id="toast" hidden></div>
+<dialog id="guide" aria-labelledby="guide-title"><div class="guide-head"><h2 id="guide-title">Sites compatíveis</h2><button id="guide-close" class="flat" type="button" title="Fechar" aria-label="Fechar" data-i="remove"></button></div>
+<div class="guide-body"><p>Cole o link da página do arquivo e clique em <b>Baixar agora</b>. O app abre o site em segundo plano, aciona os botões e começa o download. A exceção é o AkiraBox, explicado abaixo.</p>
+<p>Se aparecer um captcha, a janela do site vem para a frente e pisca. Resolva a verificação, e o app continua daí.</p>
+<ul id="guide-list"></ul>
+<p class="guide-foot">Links HTTPS que apontam direto para um arquivo também funcionam.</p></div></dialog>
+</main><script src="app.js"></script></body></html>
+
+

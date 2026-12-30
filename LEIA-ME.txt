@@ -1,0 +1,43 @@
+PlayDownUnlocker 0.7.7 by Lok1zer0 | Windows x64 com Microsoft Edge WebView2
+Extraia o ZIP e abra PlayDownUnlocker.exe. Não exige instalação. O programa não tem assinatura digital, então o Windows pode mostrar um aviso na primeira abertura: confira se veio de github.com/Lok1zer0/PlayDownUnlocker e use Mais informações, Executar assim mesmo.
+
+Atualização automática
+Ao abrir, o app consulta a página de versões no GitHub. Se houver uma mais nova, ele baixa, confere o arquivo (SHA-256), testa se abre e troca o executável. Se você ainda não mexeu no app e nada está baixando, ele reinicia sozinho. Caso contrário, a versão nova entra na próxima abertura. Downloads nunca são interrompidos. A fila e as configurações são mantidas. Deixe o app em uma pasta em que você possa gravar.
+
+Conexões automáticas
+A primeira transferência começa com até 16 conexões. Cada parte tem até 4 MiB. Durante o download, o app mede a velocidade e dobra as conexões, até 64, enquanto isso trouxer ganho de pelo menos 12%. Se não trouxer, volta ao número anterior e só testa de novo mais tarde. Uma conexão muito mais lenta que as outras, ou parada, é trocada e o trecho continua de onde estava. Arquivos pequenos podem usar menos conexões. Com 64 conexões, o app pode usar até cerca de 900 MB, conforme a memória livre do computador.
+O app guarda a escolha por 24 horas para o domínio do link colado, junto com a fila protegida. O indicador Auto mostra o teto atual. A transferência mostra quantas conexões estão ativas e a lista registra o pico. A previsão de término usa a velocidade média dos últimos 25 segundos e só considera o arquivo atual.
+Em falhas passageiras (queda de rede, HTTP 408, 500, 502, 504 e 520 a 524), o app espera e tenta de novo sozinho, por cerca de 2 minutos sem resposta ou 30 segundos quando o servidor responde com erro. Durante a divisão, o teto cai pela metade até 1 e volta a subir quando a conexão se recupera. Se o servidor não permitir retomada, o app recomeça do zero no máximo 3 vezes. Se o servidor não aceitar divisão, o app usa fluxo único. Se o servidor recusar só porque o app testou mais conexões, ele volta ao número que funcionava, espera o prazo pedido (até 60 segundos) e continua. Depois de um 429, o app não passa do número de conexões reduzido por 24 horas nesse site. Nos outros casos de 429, 503 ou 509 na transferência, só os itens desse site esperam, e a fila segue com os outros. A lista mostra o horário em que o site volta, e o app retoma sozinho se estiver aberto. Depois de 5 pausas seguidas sem avanço, o item falha e fica para você tentar de novo. Aguarde o prazo pedido ou pelo menos 60 segundos se não houver prazo e use Tentar de novo.
+Comparar 1 × 8 é um diagnóstico opcional separado. Ele não é necessário para o ajuste automático.
+
+Fila de downloads
+O menu de sites abre o endereço escolhido na janela do app, na aba Sites, com o bloqueador de anúncios ligado. Clique no link de um servidor compatível e o download começa sozinho no app, ou entra na fila se outro estiver em curso. O mesmo vale para links diretos de arquivo. A verificação dos downloads fica na aba Download da mesma janela. O app valida os links da fila em segundo plano, inclusive durante um download, e a janela só aparece quando precisa de você. Na lista, Pronto indica link já validado. Esses links podem vencer; nesse caso, o app busca outro. Com as duas em uso, o X fecha só a aba atual. Cole até 100 links por vez, um por linha.
+Adicionar à fila (Ctrl+Enter) deixa os links aguardando ou acrescenta ao fim da fila ativa. Baixar agora inicia a fila na ordem exibida. Cada item guarda a pasta escolhida.
+A lista segue a ordem de download, de cima para baixo: 01 é o primeiro, e links novos entram no fim. Use as setas para reordenar. Ocultar concluídos tira da tela os itens prontos sem removê-los, e o app lembra a escolha. Pausar fila interrompe o item atual e espera você retomar. Pausar apenas o item permite seguir com o próximo. Se o servidor do arquivo estiver sobrecarregado, o app avisa e tenta de novo sozinho, com um único pedido, como o navegador. Remover e Limpar concluídos mantêm os arquivos no disco. Remover um download já começado pede confirmação. Para retomá-lo depois, adicione um link do mesmo arquivo com a mesma pasta escolhida.
+A fila fica em %LOCALAPPDATA%\TurboPC\fila.bin, protegida pela conta do Windows. Ao reabrir, clique em Iniciar fila ou Retomar fila. Alguns servidores exigem nova verificação ou novos links.
+
+Janela do site
+Voltar retorna à página anterior. Recarregar repete a página atual. Link original abre o endereço colado no início. A janela permanece disponível em caso de erro e reaparece se a transferência falhar. Feche pelo X para cancelar a espera. O bloqueador de anúncios (uBlock Origin Lite) já vem ligado. Se um site não funcionar com ele, clique em Anúncios bloqueados para liberar. Janelas de anúncio não abrem. Se o site precisar de uma delas, use Abrir janela bloqueada. Em caso de limite do servidor, aguarde antes de tentar de novo.
+
+Páginas de compartilhamento
+Cole o link específico do arquivo, selecione a pasta e escolha Baixar ou Comparar 1 × 8. Na janela integrada, faça a verificação do site. Quando o link do arquivo aparece na página, o app o captura sozinho em alguns segundos. Se o site exigir, clique no botão de download dele. O app só pergunta quando o nome, o tipo, o tamanho ou o servidor deixam dúvida. Nesse caso, confira antes de confirmar. Se a página tiver mais de um arquivo, clique no que você quer. O teste mede amostras e não salva o arquivo. Uma nova transferência poderá exigir outra verificação.
+Testados com amostras em 29/12/2026: Rootz, Datanodes, FileDitch, Filekeeper e, em 30/12/2026, Mocha. No Filekeeper, o app aciona sozinho o botão Free download, no Rootz, o botão Download, no Datanodes, os botões Continuar e Download grátis, no AkiraBox, o botão Download (só pelo navegador do app: colar o link não funciona), no FileDitch, o botão Baixar, no Mocha, o botão de link direto, e no 1fichier, os dois botões, depois da contagem do site. O 1fichier usa uma conexão, pede cerca de 1 hora entre downloads e pode recomeçar o arquivo do zero após uma pausa. O app espera e volta no horário. Se houver captcha, ele espera você resolver. O AkiraBox exige o link de compartilhamento do arquivo.
+O programa cancela a transferência do navegador e usa o endereço HTTPS confirmado. Se o site vincular o endereço à sessão ou exigir o navegador para transferir o arquivo, o download pode falhar.
+
+VikingFile
+1. Cole a página https do VikingFile e escolha a pasta.
+2. Clique em Baixar. O PlayDownUnlocker abre uma janela pequena para a verificação do site.
+3. Faça a verificação. Confira e confirme o arquivo antes de iniciar. Se fechar antes, a operação será cancelada.
+4. Para medir em vez de baixar, clique em Comparar 1 × 8. O teste usa até 32 MiB. Um novo download pode pedir outra verificação.
+5. Se o site recusar o navegador integrado, use Navegador, conclua a verificação, copie o endereço do botão de download normal e cole no PlayDownUnlocker. Não compartilhe o endereço temporário. Ignore anúncios e o botão de Usenet.
+
+Links diretos HTTP e HTTPS podem ser colados sem abrir o navegador. O app processa um arquivo por vez. Os botões de página do VikingFile exigem verificação feita por você. O app não importa cookies, não resolve CAPTCHA, não instala pacotes, não abre os arquivos baixados e não suporta torrents.
+
+Retomada
+Quando a tela indicar retomável, use o mesmo link e a mesma pasta. As partes e os dados de controle ficam nos arquivos .turbo-*.part e .turbo-*.json. Sem ETag forte ou Last-Modified, a próxima tentativa começa do zero. Na janela integrada, use novamente a mesma página do VikingFile. Uma URL temporária nova permite retomar quando o nome, tamanho e validador permanecem iguais. Trocar a página original cria outra transferência. Se o link expirar, o app não renova o link. Não apague arquivos parciais de downloads que ainda precisa retomar.
+Em caso de HTTP 429, o app espera o prazo do site antes de continuar. A taxa final depende do host, rota, disco e plano de internet. Para arquivos grandes use uma unidade com espaço livre suficiente e que suporte arquivos acima de 4 GB.
+Implementação independente para Windows inspirada no modo HTTP do PS5 Download Manager de jpemendonca.
+https://github.com/jpemendonca/PS5-Download-Manager
+
+
+
