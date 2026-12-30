@@ -7,7 +7,7 @@ try {
     $env:PYTHONPATH=$PSScriptRoot
     $env:PYTHONUTF8='1'
     $py=if(Test-Path .\.venv\Scripts\python.exe){'.\.venv\Scripts\python.exe'}else{'python'}
-    $cases=@('local','compare','native','slowdown','queue','previsao','espera','validar','retoma','adaptive','retry','velocidade','janela','navegar','info','update','aviso')
+    $cases=@('local','compare','native','slowdown','queue','previsao','espera','validar','retoma','adaptive','juntos','painel','retry','velocidade','janela','navegar','info','update','aviso')
     foreach($case in $cases){
         Write-Host "Teste $case"
         $extra=@()

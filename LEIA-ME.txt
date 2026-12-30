@@ -1,4 +1,4 @@
-PlayDownUnlocker 0.7.7 by Lok1zer0 | Windows x64 com Microsoft Edge WebView2
+PlayDownUnlocker 0.7.8 by Lok1zer0 | Windows x64 com Microsoft Edge WebView2
 Extraia o ZIP e abra PlayDownUnlocker.exe. Não exige instalação. O programa não tem assinatura digital, então o Windows pode mostrar um aviso na primeira abertura: confira se veio de github.com/Lok1zer0/PlayDownUnlocker e use Mais informações, Executar assim mesmo.
 
 Atualização automática
@@ -31,7 +31,7 @@ VikingFile
 4. Para medir em vez de baixar, clique em Comparar 1 × 8. O teste usa até 32 MiB. Um novo download pode pedir outra verificação.
 5. Se o site recusar o navegador integrado, use Navegador, conclua a verificação, copie o endereço do botão de download normal e cole no PlayDownUnlocker. Não compartilhe o endereço temporário. Ignore anúncios e o botão de Usenet.
 
-Links diretos HTTP e HTTPS podem ser colados sem abrir o navegador. O app processa um arquivo por vez. Os botões de página do VikingFile exigem verificação feita por você. O app não importa cookies, não resolve CAPTCHA, não instala pacotes, não abre os arquivos baixados e não suporta torrents.
+Links diretos HTTP e HTTPS podem ser colados sem abrir o navegador. O app baixa até 3 arquivos ao mesmo tempo (o padrão é 2, e você muda em Por vez, na fila), sempre de sites diferentes: dois arquivos do mesmo site vão um depois do outro. As 64 conexões e a memória são divididas entre os que estão baixando. Os botões de página do VikingFile exigem verificação feita por você. O app não importa cookies, não resolve CAPTCHA, não instala pacotes, não abre os arquivos baixados e não suporta torrents.
 
 Retomada
 Quando a tela indicar retomável, use o mesmo link e a mesma pasta. As partes e os dados de controle ficam nos arquivos .turbo-*.part e .turbo-*.json. Sem ETag forte ou Last-Modified, a próxima tentativa começa do zero. Na janela integrada, use novamente a mesma página do VikingFile. Uma URL temporária nova permite retomar quando o nome, tamanho e validador permanecem iguais. Trocar a página original cria outra transferência. Se o link expirar, o app não renova o link. Não apague arquivos parciais de downloads que ainda precisa retomar.

@@ -1,5 +1,5 @@
 from engine import *
-from adaptive import START,AdaptiveTransfer,site,initial,TTL
+from adaptive import START,AdaptiveTransfer,Pool,place,site,initial,TTL
 from session import browser,downloads,open_session,verify
 import webview,webbrowser,win32crypt,uuid
 import update
@@ -16,6 +16,8 @@ BUSY_WAIT=20
 BUSY_TRIES=60
 # Links validados com antecedência. Ficam só na memória.
 READY_TTL=3*3600
+TURN=120       # Segundos que uma verificação espera o usuário antes de ceder a vez, se outro item pode começar.
+PEEK=2
 HOLD=20        # Segundos que a fila espera o primeiro item ser validado antes de adiantar outro.
 MAX_TRIES=4    # Validações seguidas de um item sem avanço no download.
 class Forecast:
@@ -40,6 +42,21 @@ class Pace:
         while len(self.marks)>2 and now-self.marks[1][0]>=self.WINDOW:self.marks.pop(0)
         start,before=self.marks[0]
         return (amount-before)/(now-start) if now>start else 0
+MOST=3          # Downloads ao mesmo tempo, no máximo. Nunca dois do mesmo site.
+class Active:
+    """Um download em andamento e as medidas dele."""
+    def __init__(self,j,t):
+        self.j=j;self.t=t
+        self.last=time.monotonic()
+        self.rate=0;self.pace=Pace();self.pace.add(self.last,0)
+        self.forecast=Forecast();self.eta=None
+    def measure(self):
+        t=self.t
+        amount=max(0,getattr(t,'received',0) or t.count-t.initial)
+        now=time.monotonic()
+        if now-self.last>=.7:
+            self.rate=self.pace.add(now,amount);self.last=now
+            self.eta=None if t.testing or t.stop.is_set() or not t.total else self.forecast.add(now,amount,t.total-t.initial-amount)
 class Manager:
     def __init__(self,base):
         base.mkdir(parents=True,exist_ok=True)
@@ -48,7 +65,8 @@ class Manager:
         self.jobs=[]
         self.profiles={}
         self.folder=downloads()
-        self.job=self.task=self.alarm=None
+        self.running=[];self.pool=Pool();self.parallel=2
+        self.alarm=None
         self.checking=self.check=None   # Item em validação e a tarefa dela.
         self.ready={}
         self.overlap=set()              # Sites validados durante um download deles mesmos.
@@ -68,6 +86,7 @@ class Manager:
                     if p.get('reason')=='Limite do servidor' and 'cap' not in p:p.update(cap=p['n'],capped=p['until'])
                 self.folder=data['folder']
                 self.hide=bool(data.get('hide'))
+                if data.get('parallel') in range(1,MOST+1):self.parallel=data['parallel']
                 for j in self.jobs:
                     if j['state']=='active':j['state']='wait'
                     j.pop('resume_pending',None)
@@ -75,9 +94,18 @@ class Manager:
             except Exception:
                 self.error='Fila anterior ilegível. O arquivo original foi preservado.'
                 self.path=base/('fila-'+uuid.uuid4().hex+'.bin')
+    @property
+    def job(self):return self.running[0].j if self.running else None
+    @property
+    def task(self):return self.running[0].t if self.running else None
+    def runner(self,j):return next((r for r in self.running if r.j is j),None)
+    def committed(self,t):
+        """Espaço que os outros downloads da mesma unidade ainda vão ocupar."""
+        drive=os.stat(t.folder).st_dev
+        return sum(max(0,r.t.total-r.t.count) for r in list(self.running) if r.t is not t and r.t.claimed and os.stat(r.t.folder).st_dev==drive)
     def save(self):
         try:
-            data=json.dumps(dict(jobs=self.jobs,folder=self.folder,profiles=self.profiles,hide=self.hide)).encode()
+            data=json.dumps(dict(parallel=self.parallel,jobs=self.jobs,folder=self.folder,profiles=self.profiles,hide=self.hide)).encode()
             tmp=self.path.with_suffix('.tmp')
             tmp.write_bytes(win32crypt.CryptProtectData(data,None,None,None,None,1))
             tmp.replace(self.path)
@@ -97,10 +125,10 @@ class Manager:
                 if landing(link):name=u.hostname+' / '+(name if not u.query else 'arquivo')
                 add.append(dict(id=uuid.uuid4().hex,url=link,folder=folder,n=initial(self.profiles.get(site(link),{}),site(link)),test=test,name=name,state='wait',note='',count=0,total=0))
             if not add:raise ValueError('O link já está na fila.')
-            idle=not self.job and not any(j['state']=='wait' for j in self.jobs)
+            idle=not self.running and not any(j['state']=='wait' for j in self.jobs)
             self.jobs+=add
             self.folder=folder
-            if now and not self.job:self.paused=False
+            if now and not self.running:self.paused=False
             if not now and idle:self.paused=True
             self.save()
             self.next()
@@ -108,6 +136,8 @@ class Manager:
         host=site(j['url'])
         def remember(n,reason,cap=None):
             with self.lock:
+                # Medida com outro download junto não diz do que o site é capaz.
+                if not cap and len(self.running)>1:return
                 old=self.profiles.get(host,{})
                 p=self.profiles[host]=dict(n=n,until=time.time()+TTL,reason=reason)
                 if cap:p.update(cap=cap,capped=p['until'],gradual=True)
@@ -125,47 +155,76 @@ class Manager:
         if self.alarm:self.alarm.cancel();self.alarm=None
         if self.paused or self.closing:return
         self.validate()
-        if self.job:return
+        while True:
+            j,wakes=self.choose()
+            if not j:break
+            self.begin(j)
+        if look:=self.patience():wakes.append(look)
+        if wakes:
+            self.alarm=threading.Timer(max(.05,min(wakes)-time.time()+.05),self.wake)
+            self.alarm.daemon=True
+            self.alarm.start()
+        self.validate()
+    def choose(self):
+        """O próximo item que pode começar já, e quando vale olhar de novo."""
         waiting=[x for x in self.jobs if x['state']=='wait']
-        usable=[x for x in waiting if not self.blocked(x)]
         wakes=[self.blocked(x) for x in waiting if self.blocked(x)]
+        # O diagnóstico mede sozinho.
+        if len(self.running)>=self.parallel or any(r.t.testing for r in self.running):return None,wakes
+        busy={place(r.j['url']) for r in self.running}
+        usable=[x for x in waiting if not self.blocked(x) and place(x['url']) not in busy]
         j=next((x for x in usable if self.prepared(x)),None)
-        if j and self.checking and self.checking in usable and usable.index(self.checking)<usable.index(j) and not self.check.called:
+        if j and self.checking and self.checking in usable and usable.index(self.checking)<usable.index(j) and not self.check.called and not self.checking.get('aside'):
             # A validação costuma levar segundos: respeita a ordem da lista.
             end=self.check.began+HOLD
             if time.time()<end:j=None;wakes.append(end)
-        if not j:
-            if wakes:
-                self.alarm=threading.Timer(max(.05,min(wakes)-time.time()+.05),self.wake)
-                self.alarm.daemon=True
-                self.alarm.start()
-            return
-        self.job=j
+        if j and j['test'] and self.running:j=None
+        return j,wakes
+    def begin(self,j):
         j.update(state='active',note='')
-        t=self.task=self.make_task(j)
+        t=self.make_task(j)
         t.testing=j['test']
+        t.committed=self.committed
         if landing(j['url']):
             link=self.ready[j['id']]
             t.url,t.browser_size,t.browser_hops=link['url'],link['size'],link['hops']
         self.overlap.discard(site(j['url']))
-        self.last=time.monotonic()
-        self.rate=0;self.pace=Pace();self.pace.add(self.last,0)
-        self.forecast=Forecast();self.eta=None
+        self.running.append(Active(j,t))
+        self.pool.join(t)
+        if not t.testing:t.pool=self.pool;t.workers=min(t.workers,self.pool.quota(t))
         self.save()
         threading.Thread(target=self.run,args=(j,t),daemon=True).start()
-        self.validate()
     def validate(self):
         """Verifica, um por vez, os links que ainda dependem da janela do site."""
         if self.checking:return
-        busy=site(self.job['url']) if self.job else None
-        todo=[x for x in self.jobs if x['state']=='wait' and not self.blocked(x) and not self.prepared(x) and not (site(x['url'])==busy and (busy in self.solo or alone(x['url'])))]
+        todo=self.unverified()
         if not todo:return
-        # Quem já precisou do usuário fica por último, para não segurar os demais.
-        j=min(todo,key=lambda x:bool(x.get('hand')))
+        # Quem já precisou do usuário fica por último, para não segurar os demais. Antes de todos, quem pode começar já.
+        j=min(todo,key=lambda x:(bool(x.get('hand') or x.get('aside')),not self.startable(x)))
         t=self.check=self.make_task(j)
-        t.testing=j['test'];t.called=t.quiet=False;t.began=time.time()
+        t.testing=j['test'];t.called=t.quiet=False;t.began=time.time();t.since=0
         self.checking=j
         threading.Thread(target=self.examine,args=(j,t),daemon=True).start()
+    def startable(self,j):
+        """Há vaga, e nenhum download do mesmo site. Sem vaga, vale a ordem da lista."""
+        # Um link já validado vai começar em seguida.
+        soon=[x for x in self.jobs if x is not j and x['state']=='wait' and self.prepared(x) and not self.blocked(x)]
+        return len(self.running)>=self.parallel or place(j['url']) not in {place(x['url']) for x in [r.j for r in self.running]+soon}
+    def patience(self):
+        """Uma verificação que ninguém atende cede a vez, uma vez só, a um item que poderia começar."""
+        j,t=self.checking,self.check
+        if not j or t.quiet or j.get('aside') or len(self.running)>=self.parallel:return
+        if not any(x is not j and self.startable(x) for x in self.unverified()):return
+        now=time.time()
+        if t.called and not t.since:t.since=now
+        if t.since and now>=t.since+TURN:
+            j['aside']=True
+            self.hush()
+            return
+        return t.since+TURN if t.since else now+PEEK
+    def unverified(self):
+        busy={site(r.j['url']) for r in self.running}
+        return [x for x in self.jobs if x['state']=='wait' and not self.blocked(x) and not self.prepared(x) and not (site(x['url']) in busy and (site(x['url']) in self.solo or alone(x['url'])))]
     def examine(self,j,t):
         link=None;state='error';note=''
         try:
@@ -182,10 +241,11 @@ class Manager:
             with self.lock:
                 self.checking=self.check=None
                 if j in self.jobs and not t.quiet:
+                    j.pop('aside',None)
                     if link:
                         self.ready[j['id']]=link
                         if getattr(t,'overloaded',False):j['stream']=True
-                        if self.job and site(self.job['url'])==site(j['url']):self.overlap.add(site(j['url']))
+                        if any(site(r.j['url'])==site(j['url']) for r in self.running):self.overlap.add(site(j['url']))
                     elif state=='busy' and getattr(t,'informed',False) and t.blocked_until>time.time():
                         j.update(state='wait',note=note)
                         self.profiles.setdefault(site(j['url']),dict(n=16,until=0))['blocked']=t.blocked_until
@@ -279,7 +339,8 @@ class Manager:
                 # 429 com o download andando indica conexões demais. Repetido sem avanço, a causa é outra.
                 if '429' in t.refusal and j.get('waits',0)<2:p.update(cap=n,capped=p['until'],gradual=True)
                 elif old.get('capped',0)>time.time():p.update(cap=old['cap'],capped=old['capped'],gradual=old.get('gradual',False))
-            self.task=self.job=None
+            self.running=[r for r in self.running if r.t is not t]
+            self.pool.leave(t)
             self.save()
             self.next()
     def action(self,action,key):
@@ -288,9 +349,11 @@ class Manager:
             elif action=='pause':
                 self.paused=True
                 self.hush()
-                if self.task:
-                    self.job['resume_pending']=True
-                    self.task.stop.set()
+                for r in self.running:
+                    r.j['resume_pending']=True
+                    r.t.stop.set()
+            elif action=='parallel':
+                if key in [str(n) for n in range(1,MOST+1)]:self.parallel=int(key)
             elif action=='hide':self.hide=not self.hide
             elif action=='clean':self.jobs=[j for j in self.jobs if j['state']!='done']
             else:
@@ -299,8 +362,8 @@ class Manager:
                 if action=='folder':
                     if Path(j['folder']).is_dir():os.startfile(j['folder'])
                     return
-                if j is self.job:
-                    if action=='skip':self.task.stop.set()
+                if r:=self.runner(j):
+                    if action=='skip':r.t.stop.set()
                     return
                 if action=='remove':
                     self.jobs.remove(j)
@@ -313,14 +376,16 @@ class Manager:
                 elif action in ['up','down']:
                     step=1 if action=='down' else -1
                     a=self.jobs.index(j);b=a+step
-                    # Itens ocultos na tela não contam como vizinhos.
-                    while self.hide and 0<=b<len(self.jobs) and self.jobs[b]['state']=='done':b+=step
-                    if 0<=b<len(self.jobs) and self.jobs[b] is not self.job:self.jobs[a],self.jobs[b]=self.jobs[b],self.jobs[a]
+                    # Itens em andamento ou ocultos na tela não contam como vizinhos.
+                    while 0<=b<len(self.jobs) and (self.runner(self.jobs[b]) or self.hide and self.jobs[b]['state']=='done'):b+=step
+                    if 0<=b<len(self.jobs):self.jobs[a],self.jobs[b]=self.jobs[b],self.jobs[a]
             self.save()
             self.next()
     def snapshot(self):
         with self.lock:
             rows=[]
+            # Com vaga livre, quem espera é por causa de outro download do mesmo site.
+            busy={place(r.j['url']) for r in self.running} if len(self.running)<self.parallel else ()
             for j in self.jobs:
                 d={k:v for k,v in j.items() if k not in('url','hand')}
                 d['host']=urlsplit(j['url']).hostname
@@ -337,33 +402,30 @@ class Manager:
                         d['note']=self.check.mode
                     elif landing(j['url']) and self.prepared(j):d['ready']=True;d['note']='Link validado • pronto para baixar'
                     elif j.get('waits'):d['note']=''
-                if j is self.job:
-                    t=self.task
-                    amount=max(0,getattr(t,'received',0) or t.count-t.initial)
-                    now=time.monotonic()
-                    if now-self.last>=.7:
-                        self.rate=self.pace.add(now,amount);self.last=now
-                        self.eta=None if t.testing or t.stop.is_set() or not t.total else self.forecast.add(now,amount,t.total-t.initial-amount)
-                    d.update(state='active',n=t.workers,note='Pausando…' if t.stop.is_set() else t.mode,count=t.count,total=min(t.total,16*MB) if t.testing else t.total,rate=self.rate,active=t.active,eta=self.eta)
+                    if not end and j is not self.checking and place(j['url']) in busy:
+                        d['note']='Link validado • pronto, espera o outro download deste site' if d.get('ready') else 'Espera terminar o outro download deste site'
+                if r:=self.runner(j):
+                    t=r.t;r.measure()
+                    d.update(state='active',n=t.workers,note='Pausando…' if t.stop.is_set() else t.mode,count=t.count,total=min(t.total,16*MB) if t.testing else t.total,rate=r.rate,active=t.active,eta=r.eta)
                     if t.name!='Aguardando resposta':d['name']=t.name
                 rows.append(d)
-            return dict(rows=rows,paused=self.paused,hide=self.hide,folder=self.folder,sites=list(sites),error=self.error)
+            return dict(rows=rows,parallel=self.parallel,paused=self.paused,hide=self.hide,folder=self.folder,sites=list(sites),error=self.error)
     def shutdown(self):
         with self.lock:
             self.closing=True
             if self.alarm:self.alarm.cancel()
             self.hush()
-            if self.task:self.job['resume_pending']=True;self.task.stop.set()
+            for r in self.running:r.j['resume_pending']=True;r.t.stop.set()
             self.save()
         for i in range(40):
-            if not self.job and not self.checking:break
+            if not self.running and not self.checking:break
             time.sleep(.05)
 class Api:
     def state(self):return dict(mgr.snapshot(),found=browser.take(),update=updater.state,version=VERSION,fresh='--depois' in sys.argv)
     def renew(self):
         """Reinicia na versão nova, que já está no lugar. Nunca interrompe um download."""
         with mgr.lock:
-            if mgr.job or mgr.checking:return 'Há um download em andamento. A versão nova entra quando você fechar e abrir o app.'
+            if mgr.running or mgr.checking:return 'Há um download em andamento. A versão nova entra quando você fechar e abrir o app.'
         mgr.shutdown();browser.close();updater.restart();window.destroy()
     def news(self):webbrowser.open(update.PAGE)
     def enqueue(self,links,folder,test,now):
@@ -374,7 +436,7 @@ class Api:
         error=''
         for link in links:
             with mgr.lock:
-                before=bool(mgr.job or mgr.checking)
+                before=bool(mgr.running or mgr.checking)
                 known=any(j['url']==link and not j['test'] and j['state'] in ('wait','active','paused') for j in mgr.jobs)
                 error=self.enqueue([link],folder,False,True) or ''
             host=urlsplit(link).hostname

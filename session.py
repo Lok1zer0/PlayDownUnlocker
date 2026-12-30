@@ -147,6 +147,7 @@ def verify(task):
         raise ValueError(f'HTTP {code} no navegador após {hops} redirecionamento(s). O servidor não entregou o arquivo.')
     if target.startswith('PAGE'):raise ValueError('O botão abriu outra página em vez de iniciar a transferência.')
     if target.startswith('NETWORK'):raise ValueError('Falha de rede no navegador • '+target[8:65])
+    if target=='GONE':raise ValueError('O link venceu ou foi removido do site. Pegue um link novo.')
     if target=='TIMEOUT':raise ValueError('O navegador não recebeu o arquivo em 45 segundos.')
     if not target.startswith('FILE '):raise ValueError('O navegador não confirmou o arquivo.')
     _,hops,nbytes,target=target.split(' ',3)

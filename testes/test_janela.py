@@ -81,6 +81,7 @@ PAGES={
  'datanodesa':"<a role=button href='/datanodesb' onclick=\"fetch('/apertou/a')\">Continuar</a>",
  'datanodesb':f"<a role=button href='{CDN}/t/abc123' onclick=\"fetch('/apertou/b')\"><span>Download grátis</span></a>",
  # Mocha: os dois primeiros cliques abrem anuncio, o terceiro abre o captcha e o site responde com o link para gerenciadores.
+ 'share/vencido':"<p>Abgelaufen</p><script>setTimeout(()=>fetch('/api/shares/vencido'),500)</script>",
  **{f'share/{n}':f"<main><p><svg class='lucide lucide-download' width=9 height=9></svg>9</p><button onclick=\"fetch('/apertou/{n}principal')\"><svg class='lucide lucide-download' width=9 height=9></svg> Herunterladen</button><button id=lk title='Direktlink'><svg class='lucide lucide-box' width=9 height=9></svg></button></main><div id=m></div><script>let k=0;lk.onclick=()=>{{fetch('/apertou/{n}');if(k++<2)return window.open('{AD}/salto');m.innerHTML=`{CAPTCHA}`;{fim}}}</script>" for n,fim in (('mochapreso',''),('mocha',"setTimeout(()=>{r.value='ok';setTimeout(()=>{m.innerHTML='';lk.disabled=true;fetch('/api/shares/mocha/download?format=json&ticket=abc').then(x=>x.json()).then(x=>{lk.disabled=false;m.textContent=x.url})},700)},3000)"))},
  # Nada aconteceu depois do clique: nao insiste.
  'botaouma':button('botaouma',''),
@@ -108,6 +109,8 @@ class H(BaseHTTPRequestHandler):
    except OSError:pass
    return
   if path.startswith('quebrado/'):return self.send_error(503)
+  if path=='api/shares/vencido':
+   self.send_response(410);self.send_header('Content-Length','2');self.end_headers();self.wfile.write(b'{}');return
   if path.startswith('api/shares/'):
    body=('{"url":"'+CDN+'/files/mocha/Meu.Jogo.v1.pkg"}').encode()
    self.send_response(200);self.send_header('Content-Type','application/json');self.send_header('Content-Length',str(len(body)));self.end_headers();self.wfile.write(body);return
@@ -204,6 +207,7 @@ def main():
    ('denuncia',9,None,lambda l:not files(l) and ('127.0.0.2','abuse/Meu.Jogo.v1.pkg') not in hits),
    ('denunciatexto',9,None,lambda l:not files(l) and ('127.0.0.2','x/Meu.Jogo.v1.pkg') not in hits),
    ('share/mocha',40,None,lambda l:got('/files/mocha/Meu.Jogo.v1.pkg')(l) and pressed('mocha')==3 and not pressed('mochaprincipal') and not {('127.0.0.2','salto'),('127.0.0.3','files/mocha/Meu.Jogo.v1.pkg')}&set(hits)),
+   ('share/vencido',12,None,lambda l:'GONE' in l and 'CALL' not in l and 'venceu' in accepted(l)),
    ('share/mochapreso',35,None,lambda l:'CALL' in l and not files(l) and pressed('mochapreso')==3),
    ('botaolink',20,None,lambda l:got(FILE)(l) and pressed('botaolink')==1),
    ('formulario',30,None,got(FILE)),

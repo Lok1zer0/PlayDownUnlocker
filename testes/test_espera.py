@@ -151,10 +151,10 @@ def um_por_vez(m,d):
  try:
   with m.lock:
    m.paused=True;m.add(['https://1fichier.com/?aaaaaa1','https://1fichier.com/?aaaaaa2','https://rootz.so/d/x'],d,False,False)
-   m.next=lambda:None;m.job=m.jobs[0];m.jobs[0]['state']='active';m.validate()
+   m.next=lambda:None;m.running=[play.Active(m.jobs[0],m.make_task(m.jobs[0]))];m.jobs[0]['state']='active';m.validate()
   time.sleep(.3)
   assert seen==['https://rootz.so/d/x'],seen
- finally:m.job=None;play.open_session,play.verify,m.next=old
+ finally:m.running=[];play.open_session,play.verify,m.next=old
 def uma_conexao(m,d):
  # O 1fichier nao aceita downloads simultaneos nem retomada: um pedido so, do comeco ao fim.
  import engine

@@ -24,9 +24,9 @@ def run():
   if '--foto' in sys.argv:
    sys.path.insert(0,'testes');import blink,win32gui
    blink.picture(win32gui.FindWindow(None,'PDU aviso')).save(sys.argv[sys.argv.index('--foto')+1])
-  with play.mgr.lock:play.mgr.job=dict(id='x',url='https://rootz.so/d/x',state='active')
+  with play.mgr.lock:play.mgr.running=[1]
   check(play.Api().renew() and not calls,'com download, nao reinicia')
-  with play.mgr.lock:play.mgr.job=None
+  with play.mgr.lock:play.mgr.running=[]
   put('falhou');check('9.9.9' in text() and js("!!document.querySelector('#update button')"),'falha: leva a pagina')
   js("touched=false;document.getElementById('links').value=''")
   play.window.destroy=lambda:calls.append(2)

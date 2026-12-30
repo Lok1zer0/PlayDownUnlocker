@@ -51,10 +51,12 @@ function list(rows){
  const shown=rows.map((r,i)=>[r,i]).filter(([r])=>!data.hide||r.state!=='done');
  let id=JSON.stringify(shown.map(([r,i])=>[i,shown.length]).concat(rows.map(r=>[r.id,r.name,r.state,r.note,r.n,r.blocked,r.check,r.ready])));
  if(id===prev)return;prev=id;$('rows').replaceChildren();
- shown.map(([r],k)=>[r,k,shown[k-1]?.[0],shown[k+1]?.[0]]).forEach(([r,i,sooner,later])=>{
+ const free=([x])=>x.state!=='active';     // Quem está baixando não troca de lugar.
+ shown.map(([r],k)=>[r,k,shown.slice(0,k).some(free),shown.slice(k+1).some(free)]).forEach(([r,i,sooner,later])=>{
  let row=node($('rows'),'div','','task '+r.state);node(row,'span',String(i+1).padStart(2,'0'),'taskcode');
  let name=node(row,'div','','name');node(name,'b',(r.test?'Teste • ':'')+r.name).title=r.name;
  let desc=[r.host,r.test?'1 × 8':r.state==='done'&&r.peak?'Pico '+r.peak+'×':'Auto até '+r.n+'×',r.note||r.folder].join('   ·   ');node(name,'small',desc).title=desc;
+ if(r.state==='active'){node(node(name,'div','','mini'),'div','');row.dataset.id=r.id;node(row,'div','','live')}
  node(row,'span',({wait:r.check==='user'?'Precisa de você':r.check?'Validando':r.ready?'Pronto':'Aguardando',active:'Em curso',done:'Concluído',paused:'Pausado',error:'Falhou'})[r.blocked?'site':r.state]||(r.busy?'Servidor ocupado':'Espera do site'),'state');
  let right=node(row,'div','','right');
  function b(action,label,glyph){let x=node(right,'button',glyph?'':label,glyph?'flat':'');if(glyph)x.innerHTML=icon(glyph);x.title=label;x.setAttribute('aria-label',label);x.onclick=()=>{
@@ -65,7 +67,7 @@ function list(rows){
   const gap=node(right,'button','','flat');gap.innerHTML=icon('remove');gap.style.visibility='hidden';gap.disabled=true}
  else{
  if(r.state==='paused'||r.state==='error')b('retry',r.state==='error'?'Tentar de novo':'Retomar');
- if(r.state==='wait'){if(sooner&&sooner.state!=='active')b('up','Subir','up');if(later&&later.state!=='active')b('down','Descer','down')}
+ if(r.state==='wait'){if(sooner)b('up','Subir','up');if(later)b('down','Descer','down')}
  if(r.state==='done'&&!r.test)b('folder','Abrir pasta','folder');
  b('remove','Remover da lista sem apagar arquivos','remove')
  }
@@ -93,6 +95,22 @@ function news(busy){
  }
  if(u.phase==='pronta'&&!busy&&!touched)renew();
 }
+// Os números mudam a toda hora: atualiza só eles, sem refazer a linha.
+function live(active){
+ for(const r of active){
+  const row=document.querySelector('.task[data-id="'+r.id+'"]');if(!row)continue;
+  row.querySelector('.mini div').style.width=(r.total?Math.min(100,100*r.count/r.total):0)+'%';
+  const box=row.querySelector('.live');box.textContent=((r.rate||0)/1e6).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+' MB/s';
+  node(box,'small',r.eta?(/^(menos|1 )/.test(span(r.eta))?'Falta ':'Faltam ')+span(r.eta):r.total?Math.floor(100*r.count/r.total)+'%':'Iniciando');
+ }
+}
+// O painel mostra o arquivo, ou a soma quando há mais de um.
+function total(active){
+ if(active.length<2)return active[0];
+ const sum=k=>active.reduce((n,r)=>n+(r[k]||0),0),known=active.every(r=>r.total>0),timed=active.filter(r=>r.total>0);
+ return {name:active.length+' downloads em andamento',note:'Cada um tem o próprio progresso na fila abaixo.',n:sum('n'),rate:sum('rate'),active:sum('active'),count:sum('count'),
+  total:known?sum('total'):0,partial:!known,eta:known&&timed.every(r=>r.eta)?Math.max(...timed.map(r=>r.eta)):0};
+}
 async function refresh(){
  data=await api.state();
  if(data.found?.length){
@@ -101,10 +119,10 @@ async function refresh(){
   if(error){const have=lines();$('links').value=[...have,...data.found.filter(x=>!have.includes(x))].join('\n');notify(error)}
   else notify(data.found.length>1?data.found.length+' links capturados.':'Link capturado do site.');
  }
- const rows=data.rows,a=rows.find(r=>r.state==='active'),pending=rows.filter(r=>r.state==='wait').length,done=rows.filter(r=>r.state==='done').length;
+ const rows=data.rows,active=rows.filter(r=>r.state==='active'),a=total(active),pending=rows.filter(r=>r.state==='wait').length,done=rows.filter(r=>r.state==='done').length;
  const visible=data.hide?rows.length-done:rows.length;
  $('empty').style.display=visible?'none':'flex';
- $('emptyTitle').textContent=rows.length?'Tudo concluído':'Sua fila está vazia';$('emptyText').textContent=rows.length?'Os itens concluídos estão ocultos.':'Adicione links para baixar um arquivo por vez.';
+ $('emptyTitle').textContent=rows.length?'Tudo concluído':'Sua fila está vazia';$('emptyText').textContent=rows.length?'Os itens concluídos estão ocultos.':'Adicione links para começar.';
  $('hide').textContent=data.hide?'Mostrar concluídos'+(done?' ('+done+')':''):'Ocultar concluídos';$('hide').setAttribute('aria-pressed',String(!!data.hide));
  $('num').textContent=visible;
  $('clear').disabled=!done;$('run').disabled=!a&&!pending;
@@ -117,9 +135,9 @@ async function refresh(){
  $('auto').textContent=a&&!a.test?'Auto · '+a.n+'×':'Automático';
  $('speed').textContent=((a?.rate||0)/1e6).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
  let pct=a?.total?Math.min(100,100*a.count/a.total):0;
- $('pct').textContent=Math.floor(pct)+'%';$('progress').style.width=pct+'%';
+ $('pct').textContent=a?.partial?'—':Math.floor(pct)+'%';$('progress').style.width=pct+'%';
  $('current').textContent=a?.name||'Nenhum download ativo';$('current').title=a?.name||'';
- $('amount').textContent=size(a?.count)+' de '+size(a?.total);$('active').textContent=(a?.active||0)+(a?.active===1?' conexão':' conexões');
+ $('amount').textContent=a?.partial?size(a.count)+' baixados':size(a?.count)+' de '+size(a?.total);$('active').textContent=(a?.active||0)+(a?.active===1?' conexão':' conexões');
  const moving=!!a&&!a.test&&a.total>0&&a.active>0;$('eta').hidden=!moving;
  if(moving){
   const end=new Date(Date.now()+(a.eta||0)*1000),today=end.toDateString()===new Date().toDateString();
@@ -127,11 +145,13 @@ async function refresh(){
   $('when').textContent=a.eta?'Termina '+(today?'':end.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' ')+'às '+end.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'';
  }
  $('detail').textContent=data.error||(check?.check==='user'?check.name+': '+check.note:a?.note||check?.note)||(held?(held.busy?'O servidor do arquivo está sobrecarregado. O app tenta de novo sozinho às ':'O site pediu uma pausa. A fila continua sozinha às ')+held.blocked+'.':pending?'Clique em Iniciar fila para continuar.':rows.length?'Confira o resultado de cada item abaixo.':'Adicione links para começar.');
- list(rows);news(!!(a||check))
+ for(const b of document.querySelectorAll('#parallel button'))b.setAttribute('aria-pressed',String(b.textContent===String(data.parallel)));
+ list(rows);live(active);news(!!(a||check))
 }
 window.addEventListener('pywebviewready',async()=>{
  api=window.pywebview.api;await refresh();$('folder').value=data.folder;
  for(let site of data.sites){let x=node($('menu'),'button',site);x.insertAdjacentHTML('beforeend',icon('external'));x.onclick=()=>{menu(false);api.visit(site)}}
+ for(const b of document.querySelectorAll('#parallel button'))b.onclick=()=>act('parallel',b.textContent);
  $('paste').onclick=async()=>{let s=await api.paste();if(s)$('links').value=s;else notify('Copie um link antes de colar.')};
  $('choose').onclick=async()=>{let p=await api.pick();if(p)$('folder').value=p};
  $('show').onclick=()=>api.reveal();

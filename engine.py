@@ -64,6 +64,7 @@ def filename(r):
     s=re.sub(r'[\x00-\x1f\\/:*?"<>|\u202a-\u202e]','_',s).strip('. ') or 'download.bin'
     if Path(s).is_reserved():s='_'+s
     return s[:170].rstrip('. ')
+CLAIM=threading.Lock()
 class DownloadSession(requests.Session):
     def rebuild_auth(self,prepared_request,response):
         super().rebuild_auth(prepared_request,response)
@@ -74,6 +75,7 @@ class Transfer:
     def __init__(self,url,folder,workers):
         self.url=direct(url.strip())
         self.source=self.url
+        self.committed=None;self.claimed=False
         self.folder=Path(folder)
         self.workers=workers
         self.stop=threading.Event()
@@ -302,7 +304,11 @@ class Transfer:
             size=f.seek(0,2)
             if not self.tag or not ranges:size=0
             if size>self.total or r is not None and size!=getattr(self,'offset',0):raise ValueError('Tamanho parcial inválido.')
-            if self.total-size>shutil.disk_usage(self.folder).free:raise Local('Espaço insuficiente na unidade.')
+            with CLAIM:
+                # O que falta dos outros downloads já está comprometido.
+                others=self.committed(self) if self.committed else 0
+                if self.total-size>shutil.disk_usage(self.folder).free-others:raise Local('Espaço insuficiente na unidade'+(', contando os outros downloads em andamento.' if others else '.'))
+                self.count=size;self.claimed=True
             f.seek(size)
             f.truncate()
             self.initial=self.count=size

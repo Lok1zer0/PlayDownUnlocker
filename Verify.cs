@@ -438,8 +438,8 @@ class Verify : UserControl {
         if(finished||IsDisposed)return;
         // O link do site é válido, mas o servidor do arquivo está ocupado: o aplicativo tenta mais tarde.
         bool busy=!manual&&resolving&&Regex.IsMatch(message,"^HTTP (429|503|509) ");
-        bool pause=message.StartsWith("PAUSE ");
-        if(!message.StartsWith("FILE ")&&!busy&&!pause){
+        bool pause=message.StartsWith("PAUSE "),gone=message=="GONE";
+        if(!message.StartsWith("FILE ")&&!busy&&!pause&&!gone){
             string error=message.StartsWith("HTTP ")? "HTTP "+message.Split(' ')[1]+" no site":
               message.StartsWith("PAGE")?"O destino abriu outra página":
               message=="INVALID"?"O destino não é um arquivo HTTPS válido":
@@ -447,7 +447,7 @@ class Verify : UserControl {
             ShowError(error);return;
         }
         finished=true;timer.Stop();generation++;
-        Hint(pause?"O site pede uma espera entre downloads. O aplicativo volta sozinho no horário.":busy?"O servidor do arquivo está ocupado. O aplicativo tenta de novo sozinho.":"Arquivo identificado. Validando a transferência…");
+        Hint(gone?"Este link venceu ou foi removido do site.":pause?"O site pede uma espera entre downloads. O aplicativo volta sozinho no horário.":busy?"O servidor do arquivo está ocupado. O aplicativo tenta de novo sozinho.":"Arquivo identificado. Validando a transferência…");
         Say(busy?"BUSY "+redirects+" "+expected:message);
         shell.Finished(this);
     }
@@ -613,6 +613,8 @@ class Verify : UserControl {
             // Depois do captcha, o Mocha responde à própria página com o link para gerenciadores.
             if(catalog)web.WebResourceResponseReceived+=async(s,e)=>{
                 Uri t;
+                // O site avisa que o link não existe mais: não há o que pedir ao usuário.
+                if((e.Response.StatusCode==404||e.Response.StatusCode==410)&&Uri.TryCreate(e.Request.Uri,UriKind.Absolute,out t)&&Home(t)&&Regex.IsMatch(t.AbsolutePath,"^/api/shares/[^/]+$")){Result("GONE");return;}
                 if(finished||prompting||e.Response.StatusCode!=200||!Uri.TryCreate(e.Request.Uri,UriKind.Absolute,out t)||!Home(t)||
                    !Regex.IsMatch(t.AbsolutePath,"^/api/shares/[^/]+/download$")||!t.Query.Contains("format=json"))return;
                 try{

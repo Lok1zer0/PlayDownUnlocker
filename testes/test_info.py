@@ -33,7 +33,7 @@ def run():
  finally:play.window.destroy()
 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
  play.mgr=play.Manager(Path(d))
- size=(760,620) if '--pequena' in sys.argv else (1100,800)
+ size=(850,620) if '--pequena' in sys.argv else (1100,800)
  play.window=webview.create_window('PDU info',Path('ui/index.html').resolve().as_uri(),width=size[0],height=size[1],js_api=play.Api(),background_color='#080912')
  webview.start(run,gui='edgechromium')
 if problems:raise SystemExit('Falharam: '+', '.join(problems))

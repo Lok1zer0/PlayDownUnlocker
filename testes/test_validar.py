@@ -68,6 +68,20 @@ def espera_usuario(m,d):
  m.add([page('a'),BASE+'x'],d,False,True)
  until(m,lambda:m.jobs[1]['state']=='done');assert m.jobs[0]['state']=='wait' and m.snapshot()['rows'][0]['check']=='user'
  gates['a'].set();until(m,lambda:states(m)==['done']*2)
+def cede(m,d):
+ # Ninguem atende a verificacao: os outros sites passam, e ela volta uma vez.
+ play.TURN=1;play.PEEK=.2;gates['a']=threading.Event()
+ m.add([page('a'),page('b','mocha.my/share')],d,False,True)
+ until(m,lambda:m.jobs[1]['state']=='done');assert m.jobs[0]['state']=='wait' and [o[1] for o in opens][:2]==['a','b'],opens
+ until(m,lambda:len(opened('a'))==2);gates['a'].set();until(m,lambda:states(m)==['done']*2)
+def nao_cede(m,d):
+ # Sem ninguem esperando, o usuario tem todo o tempo.
+ play.TURN=.5;play.PEEK=.2;gates['a']=threading.Event();m.add([page('a')],d,False,True)
+ time.sleep(2);assert m.checking and len(opens)==1,opens
+def livre_antes(m,d):
+ # Com vaga livre, verifica antes o site que pode comecar ja.
+ m.add([page('a'),page('b'),page('c','mocha.my/share')],d,False,True);until(m,lambda:states(m)==['done']*3)
+ assert [o[1] for o in opens]==['a','c','b'],opens
 def vencido(m,d):
  refuse['b']=1;m.add([page('a'),page('b')],d,False,True);until(m,lambda:states(m)==['done']*2)
  assert opened('b')==['',''],opens
@@ -96,8 +110,8 @@ def fecha_app(m,d):
  gates['a']=threading.Event();m.add([page('a')],d,False,True);until(m,lambda:m.checking);m.shutdown();until(m,lambda:not m.checking,3)
  m=Manager(Path(d));assert m.paused and states(m)==['wait']
 fails=[]
-for f in (antecipa,mostra,ordem,espera_usuario,vencido,recusado,pausa,fechou,remove,um_por_vez,comparar,fecha_app):
- opens.clear();hits.clear();refuse.clear();gates.clear();closed.clear();single=False;play.HOLD=20
+for f in (antecipa,mostra,ordem,espera_usuario,cede,nao_cede,livre_antes,vencido,recusado,pausa,fechou,remove,um_por_vez,comparar,fecha_app):
+ opens.clear();hits.clear();refuse.clear();gates.clear();closed.clear();single=False;play.HOLD=20;play.TURN=120;play.PEEK=2
  with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
   m=Manager(Path(d))
   try:f(m,d);print('ok   ',f.__name__,flush=True)

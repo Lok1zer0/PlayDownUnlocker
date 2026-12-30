@@ -12,7 +12,7 @@ Gerenciador de downloads para Windows, com fila, várias conexões por arquivo e
 
 - **Ajusta a velocidade sozinho.** Mede o download e escolhe entre 1 e 64 conexões. Conexões lentas são trocadas no meio do caminho.
 - **Resiste a quedas.** Se a internet ou o servidor falhar, ele espera e continua de onde parou, quando o servidor permite.
-- **Organiza a fila.** Baixa um arquivo por vez, na ordem que você quiser, e mostra a previsão de término.
+- **Organiza a fila.** Baixa até 3 arquivos ao mesmo tempo, de sites diferentes, na ordem que você quiser, e mostra a previsão de término.
 - **Tem navegador próprio.** Abre a página do arquivo com bloqueador de anúncios (uBlock Origin Lite) e aciona os botões de download.
 - **Atualiza sozinho.** Ao abrir, busca a versão nova aqui no GitHub.
 

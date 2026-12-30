@@ -29,6 +29,40 @@ CAPS = {'1fichier.com': 1, 'vik1ngf1le.online': 16, 'vikingfile.com': 16}
 def site(url):
     return urlsplit(url).hostname.lower().removeprefix('www.')
 
+# The same service under other addresses.
+ALIASES = {'vik1ngf1le.online': 'vikingfile.com', 'akirabox.com': 'akirabox.to'}
+
+def place(url):
+    """The service behind an address: dn22.example.com and example.com are the same one."""
+    host = site(url)
+    names = host.split('.')
+    if len(names) > 2 and not names[-1].isdigit():
+        host = '.'.join(names[-3 if len(names[-1]) == 2 and len(names[-2]) <= 3 else -2:])
+    return ALIASES.get(host, host)
+
+class Pool:
+    """Downloads running together share the connections and the memory of one."""
+    def __init__(self):
+        self.members = []
+        self.version = 0
+
+    def join(self, t):
+        self.members = self.members+[t]
+        self.version += 1
+
+    def leave(self, t):
+        self.members = [m for m in self.members if m is not t]
+        self.version += 1
+
+    def quota(self, t):
+        """An equal part, or more when the others cannot use theirs."""
+        others = [m.workers for m in self.members if m is not t]
+        return max(LEVELS[-1]//(len(others)+1), LEVELS[-1]-sum(others))
+
+    def turn(self, t):
+        """One measurement at a time: two would be judging each other."""
+        return not any(getattr(m, 'trying', False) for m in self.members if m is not t)
+
 # Storage that limits requests gets fewer, larger ones.
 BLOCKS = {'vik1ngf1le.online': 16 << 20, 'vikingfile.com': 16 << 20}
 # Blocks are written in order, so a late one holds back those after it. The more of them fit in
@@ -56,7 +90,8 @@ def limit(profile, host=''):
 class Tuner:
     """Doubles the connections while that makes the download faster."""
     def __init__(self, known):
-        self.cap = LEVELS[-1]
+        self.cap = self.room = LEVELS[-1]     # What the site takes and what the other downloads leave.
+        self.turn = True
         self.previous = None
         self.cool = COOL
         self.next = time.monotonic() + (COOL if known else 0)
@@ -97,10 +132,11 @@ class Tuner:
                 return before, 'Melhor velocidade medida'
             self.cool = COOL
         # Too close to the end, a measurement would not pay off.
-        if now >= self.next and n < self.cap and left > rate*(SETTLE+EVAL):
+        cap = min(self.cap, self.room)
+        if self.turn and now >= self.next and n < cap and left > rate*(SETTLE+EVAL):
             self.previous = n, rate
             self.restart(got)
-            return min(self.cap, n*2), 'Testando mais conexões'
+            return min(cap, n*2), 'Testando mais conexões'
         return None
 
 class Block:
@@ -140,6 +176,8 @@ class AdaptiveTransfer(Transfer):
     def __init__(self, url, folder, profile, remember):
         super().__init__(url, folder, initial(profile, site(url)))
         self.remember = remember
+        self.pool = None
+        self.trying = False
         self.known = time.time() < profile.get('until', 0)
         self.received = 0
         self.limit = limit(profile, site(url))
@@ -148,7 +186,8 @@ class AdaptiveTransfer(Transfer):
 
     def window(self, n):
         """Blocks in progress or waiting to be written."""
-        return max(n, min(self.budget//self.block, n+max(4, 2*n)))
+        share = len(self.pool.members) if self.pool else 1
+        return max(n, min(self.budget//max(1, share)//self.block, n+max(4, 2*n)))
 
     def select(self, n, reason, keep=True):
         self.workers = n
@@ -200,6 +239,8 @@ class AdaptiveTransfer(Transfer):
             last_cut = 0
             pause = 0       # No new requests before this moment.
             forgiven = False
+            before = 0      # Connections in use when another download took part of them.
+            seen = self.pool.version if self.pool else 0
             label = self.mode = f'Auto • {self.workers}× • Baixando por partes'
 
             def change(n, reason, keep=True):
@@ -274,9 +315,31 @@ class AdaptiveTransfer(Transfer):
                     f.write(blocks.popleft().data)
                     self.count = f.tell()
 
+                if self.pool:
+                    tuner.room, tuner.turn = self.pool.quota(self), self.pool.turn(self)
                 live = [b for b in blocks if b.fetch]
                 self.received = f.tell()-initial_size+sum(len(b.fetch.data if b.fetch else b.data) for b in blocks)
-                if self.workers < ceiling:
+                if self.pool and self.pool.version != seen:
+                    # Another download started or ended: what was being measured no longer counts.
+                    seen = self.pool.version
+                    if tuner.previous:
+                        ceiling = tuner.previous[0]
+                        tuner.previous = None
+                        change(ceiling, 'Baixando por partes', keep=False)
+                    tuner.restart(self.received)
+                back = min(before, tuner.room, tuner.cap)
+                if self.workers > tuner.room:
+                    before = max(before, self.workers)
+                    ceiling = tuner.room
+                    tuner.previous = None
+                    change(ceiling, 'Dividindo com outro download', keep=False)
+                    tuner.restart(self.received)
+                elif self.workers == ceiling < back:
+                    ceiling = back
+                    if back == before: before = 0
+                    change(back, 'Baixando por partes', keep=False)
+                    tuner.restart(self.received)
+                elif self.workers < ceiling:
                     if good >= RECOVER:
                         good = 0
                         change(min(ceiling, self.workers*2), 'Conexão recuperada')
@@ -288,6 +351,7 @@ class AdaptiveTransfer(Transfer):
                 elif tuner.measuring and not tuner.previous and self.workers != getattr(self, 'kept', None):
                     self.kept = self.workers
                     self.remember(self.workers, 'Velocidade medida')
+                self.trying = bool(tuner.previous)
 
                 if refused:
                     # Requests already sent may still bring refusals. Wait for all of them.
@@ -334,6 +398,7 @@ class AdaptiveTransfer(Transfer):
                 if block.fetch: block.fetch.cancel()
             for _ in range(threads): jobs.put(None)
             self.active = 0
+            self.trying = False
 
     def rescue(self, live, speeds, now):
         """Hands the rest of a block to a new connection when its own is far behind the others."""
